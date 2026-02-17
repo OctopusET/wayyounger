@@ -1,0 +1,35 @@
+name: CI
+on:
+  push:
+    branches: [master]
+    tags: ['*']
+  pull_request:
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        cc: [gcc, clang]
+        buildtype: [debug, release]
+    runs-on: ubuntu-latest
+    container: alpine:edge
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: apk add musl-dev linux-headers meson ninja ${{ matrix.cc }} wayland-dev wayland-protocols
+      - name: Build
+        env:
+          CC: ${{ matrix.cc }}
+        run: |
+          meson setup --buildtype=${{ matrix.buildtype }} . build
+          ninja -C build -v -k0
+          build/wayyounger --help
+
+  codespell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: codespell-project/actions-codespell@v2
+        with:
+          check_filenames: true
+          skip: ./protocol
