@@ -55,6 +55,7 @@ static struct {
 	uint32_t bg;
 	uint32_t fg;
 	int scale;
+	bool transparent;
 } state;
 
 static int glyph_index(char c)
@@ -139,7 +140,8 @@ static void create_buffer(struct output *out)
 	struct wl_shm_pool *pool = wl_shm_create_pool(state.shm, fd, size);
 	out->buffer = wl_shm_pool_create_buffer(pool, 0, out->width,
 						out->height, out->width * 4,
-						WL_SHM_FORMAT_XRGB8888);
+						state.transparent ? WL_SHM_FORMAT_ARGB8888
+								  : WL_SHM_FORMAT_XRGB8888);
 	wl_shm_pool_destroy(pool);
 }
 
@@ -197,7 +199,9 @@ static void create_layer_surface(struct output *out)
 
 	out->layer_surface = zwlr_layer_shell_v1_get_layer_surface(
 		state.layer_shell, out->surface, out->wl_output,
-		ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND, "wayyounger");
+		state.transparent ? ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM
+				  : ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND,
+		"wayyounger");
 
 	zwlr_layer_surface_v1_set_anchor(out->layer_surface,
 		ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP |
@@ -322,7 +326,8 @@ static void usage(const char *prog)
 		"Options:\n"
 		"  -s <scale>  font scale factor (default: 8)\n"
 		"  -bg <hex>   background color (default: ffffff)\n"
-		"  -fg <hex>   text color (default: 494949)\n",
+		"  -fg <hex>   text color (default: 494949)\n"
+		"  -t          transparent background (overlay on wallpaper)\n",
 		prog);
 }
 
@@ -341,6 +346,9 @@ int main(int argc, char *argv[])
 			state.bg = parse_hex_color(argv[++i]);
 		} else if (strcmp(argv[i], "-fg") == 0 && i + 1 < argc) {
 			state.fg = parse_hex_color(argv[++i]);
+		} else if (strcmp(argv[i], "-t") == 0) {
+			state.transparent = true;
+			state.bg = 0x00000000;
 		} else if (strcmp(argv[i], "-h") == 0 ||
 			   strcmp(argv[i], "--help") == 0) {
 			usage(argv[0]);
